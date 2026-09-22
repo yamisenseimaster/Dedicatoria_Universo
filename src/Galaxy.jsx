@@ -250,10 +250,13 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
       }
     });
 
-    const meteors = Array.from({ length: 3 }, (_, i) => {
-      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(-34, 12, 0)]);
-      const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xff9db4, transparent: true, opacity: 0, blending: THREE.AdditiveBlending }));
-      line.userData.offset = i * 5.3; scene.add(line); return line;
+    const meteorCount = mobile ? 6 : 9;
+    const meteors = Array.from({ length: meteorCount }, (_, i) => {
+      const length = 28 + (i % 3) * 8;
+      const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(-length, length * .35, 0)]);
+      const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: i % 3 === 0 ? 0xffd6df : 0xff8eaa, transparent: true, opacity: 0, blending: THREE.AdditiveBlending }));
+      line.userData = { offset: i * 18 / meteorCount, startX: -230 + (i % 3) * 45, startY: 115 + (i % 4) * 35, depth: -190 - (i % 3) * 35, speed: 220 + (i % 4) * 35 };
+      scene.add(line); return line;
     });
     const clock = new THREE.Clock(); let time = 0, frame;
     const render = () => {
@@ -302,9 +305,10 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
         if (d.glow) d.glow.material.opacity *= visibility;
       });
       meteors.forEach((meteor) => {
-        const phase = (time + meteor.userData.offset) % 18;
-        meteor.material.opacity = paused || phase > 1.8 ? 0 : Math.sin(phase / 1.8 * Math.PI) * .8;
-        meteor.position.set(-200 + phase * 280, 160 - phase * 95, -240);
+        const d = meteor.userData;
+        const phase = (time + d.offset) % 18;
+        meteor.material.opacity = paused || phase > 2.4 ? 0 : Math.sin(phase / 2.4 * Math.PI) * .8;
+        meteor.position.set(d.startX + phase * d.speed, d.startY - phase * 85, d.depth);
       });
       composer.render();
       needsRender = false;
