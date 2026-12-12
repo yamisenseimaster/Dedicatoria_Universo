@@ -28,5 +28,5 @@ export const messages = [
 ];
 export const musicUrl = '/musica/Lana%20Del%20Rey-Say%20Yes%20To%20Heaven.mp3';
 export const musicTitle = 'Say Yes To Heaven · Lana Del Rey';
-export const flowerUrls = ['/imagenes/girasoles(1).png'];
+export const flowerUrls = ['/imagenes/girasol.webp'];
 export const heartUrls = ['/imagenes/corazon1.png', '/imagenes/corazon2.png', '/imagenes/corazon3.png'];

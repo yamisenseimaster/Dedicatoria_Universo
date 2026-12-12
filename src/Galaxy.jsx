@@ -1,3 +1,4 @@
+import { createSpiral } from './Spiral';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -5,7 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { flowerUrls, heartUrls, phrases } from './content';
+import { flowerUrls, phrases } from './content';
 
 function canvasTexture(draw, width = 512, height = width) {
   const canvas = document.createElement('canvas');
@@ -74,7 +75,7 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
     controls.saveState(); controlsRef.current = controls;
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .52, .55, .82);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .43, .38, .85);
     composer.addPass(bloom); composer.addPass(new OutputPass());
     const resize = () => {
       const w = host.clientWidth, h = host.clientHeight;
@@ -124,45 +125,14 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
       uniforms: { uTime: { value: 0 }, uPixelRatio: { value: renderer.getPixelRatio() } },
       vertexShader: `attribute float aSize; attribute float aPhase; varying float vLight; uniform float uTime; uniform float uPixelRatio;
         void main(){vLight=.58+.42*sin(uTime*.65+aPhase); vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv; gl_PointSize=aSize*uPixelRatio;}`,
-      fragmentShader: `varying float vLight; void main(){float d=length(gl_PointCoord-.5); float a=smoothstep(.5,.08,d); gl_FragColor=vec4(vec3(1.,.88,.9)*vLight,a);}`,
+      fragmentShader: `varying float vLight; void main(){float d=length(gl_PointCoord-.5); float a=1.-smoothstep(.08,.5,d); gl_FragColor=vec4(vec3(1.,.88,.9)*vLight,a);}`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
     scene.add(new THREE.Points(starsGeometry, starsMaterial));
 
-    // Spiral arms are actual 3D particles, not a background image.
-    const galaxy = new THREE.Group(); galaxy.rotation.z = -.18; scene.add(galaxy);
-    const count = mobile ? 15000 : 28000;
-    const positions = new Float32Array(count * 3), colors = new Float32Array(count * 3);
-    const inner = new THREE.Color('#ffd5d9'), outer = new THREE.Color('#9c375f');
-    for (let i = 0; i < count; i++) {
-      const radius = 24 + Math.pow(Math.random(), .7) * 170;
-      const arm = (i % 5) / 5 * Math.PI * 2;
-      const angle = arm + radius * .035;
-      const spread = 2 + radius * .11;
-      const noise = () => (Math.random() - .5) * (Math.random() - .5) * 4;
-      positions.set([Math.cos(angle) * radius + noise() * spread, noise() * (2 + radius * .028), Math.sin(angle) * radius + noise() * spread], i * 3);
-      const color = inner.clone().lerp(outer, Math.pow(radius / 200, .8));
-      colors.set([color.r, color.g, color.b], i * 3);
-    }
-    const spiralGeometry = new THREE.BufferGeometry();
-    spiralGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    spiralGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const spiralTime = { value: 0 };
-    const spiralMaterial = new THREE.PointsMaterial({ map: glowMap, size: 2.2, vertexColors: true, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending });
-    spiralMaterial.onBeforeCompile = (shader) => {
-      shader.uniforms.uSpiralTime = spiralTime;
-      shader.vertexShader = 'uniform float uSpiralTime;\n' + shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `
-        #include <begin_vertex>
-        float radius = length(position.xz);
-        float drift = uSpiralTime * .027 / (1.0 + radius * .012);
-        float c = cos(drift), s = sin(drift);
-        transformed.x = position.x * c - position.z * s;
-        transformed.z = position.x * s + position.z * c;
-        transformed.y += sin(radius * .045 - uSpiralTime * .35) * 1.35;
-      `);
-    };
-    galaxy.add(new THREE.Points(spiralGeometry, spiralMaterial));
+    const {group:galaxy, time:spiralTime} = createSpiral(mobile, renderer.getPixelRatio());
+    scene.add(galaxy);
+
     const dustPositions = new Float32Array((mobile ? 240 : 480) * 3);
     for (let i = 0; i < dustPositions.length; i += 3) {
       const a = Math.random() * Math.PI * 2, r = 45 + Math.random() * 160;
@@ -172,37 +142,70 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
     dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
     const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({ map: glowMap, color: 0xff8b9d, size: 3.3, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending }));
     galaxy.add(dust);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(17, 48, 32), new THREE.MeshBasicMaterial({ color: 0x020104 }));
-    galaxy.add(core);
-    for (let i = 0; i < 14; i++) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(19 + i * 1.35, i === 0 ? .62 : .15 + Math.random() * .28, 6, 180), new THREE.MeshBasicMaterial({ color: i < 3 ? 0xffccd3 : 0xe54569, transparent: true, opacity: 1 - i * .055, blending: THREE.AdditiveBlending, depthWrite: false }));
-      ring.rotation.x = Math.PI / 2; galaxy.add(ring);
-    }
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(0, 8);
+    heartShape.bezierCurveTo(-8, 22, -23, 13, -16, 1);
+    heartShape.bezierCurveTo(-12, -6, -4, -13, 0, -18);
+    heartShape.bezierCurveTo(4, -13, 12, -6, 16, 1);
+    heartShape.bezierCurveTo(23, 13, 8, 22, 0, 8);
+    const heartGeometry = new THREE.ExtrudeGeometry(heartShape, {
+      depth: 8, bevelEnabled: true, bevelSegments: 5,
+      steps: 1, bevelSize: 3.5, bevelThickness: 5, curveSegments: 24,
+    });
+    heartGeometry.center();
+    heartGeometry.computeBoundingBox();
+    const heartHeight = heartGeometry.boundingBox.max.y - heartGeometry.boundingBox.min.y;
+    heartGeometry.scale(1 / heartHeight, 1 / heartHeight, 1 / heartHeight);
+    const heartMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0xec4269, metalness: .18, roughness: .24,
+      clearcoat: 1, clearcoatRoughness: .16,
+      emissive: 0x6b0c28, emissiveIntensity: .22,
+    });
 
+    scene.add(new THREE.HemisphereLight(0xffe3ed, 0x421128, 2));
+    const heartKey = new THREE.DirectionalLight(0xffe8ef, 3.5);
+    heartKey.position.set(-45, 65, 90); scene.add(heartKey);
+    const heartRim = new THREE.DirectionalLight(0xff456a, 3);
+    heartRim.position.set(50, 20, -60); scene.add(heartRim);
+    const heartFill = new THREE.DirectionalLight(0xbda3ff, 1.2);
+    heartFill.position.set(60, 5, 70); scene.add(heartFill);
     let disposed = false;
     const floating = [];
+    const wordCount = mobile ? 12 : 20;
+    const wordMaps = [];
+    for (let i = 0; i < (mobile ? 10 : 16); i++) {
+      const material = heartMaterial.clone();
+      material.color.setHex([0xec4269, 0xf16c8d, 0xd92e56][i % 3]);
+      material.transparent = true;
+      const heart = new THREE.Mesh(heartGeometry, material);
+
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: 0xff587d, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+      scene.add(glow);
+      heart.userData = {
+        kind: 'heart', angle: i * 2.39996, radius: 80 + Math.random() * 160,
+        height: (Math.random() - .5) * 165, phase: Math.random() * 6,
+        speed: .018 + (i % 3) * .005, size: 8 + Math.random() * 8, glow, sequence: i,
+      };
+      scene.add(heart); floating.push(heart);
+    }
     const loader = new THREE.TextureLoader();
     const imageAssets = [
       ...flowerUrls.map((url) => ({ url, kind: 'flower' })),
-      ...heartUrls.map((url) => ({ url, kind: 'heart' })),
     ];
-    const imageLoads = imageAssets.map(({ url, kind }, imageIndex) => new Promise((resolve) => {
+    const imageLoads = imageAssets.map(({ url, kind }) => new Promise((resolve) => {
       const map = loader.load(url, (loaded) => {
         if (disposed) { loaded.dispose(); resolve(); return; }
         loaded.colorSpace = THREE.SRGBColorSpace;
         renderer.initTexture(loaded);
         const aspect = loaded.image.width / loaded.image.height;
-        for (let i = 0; i < (kind === 'heart' ? (mobile ? 6 : 9) : (mobile ? 20 : 30)); i++) {
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: loaded, transparent: true, depthWrite: false, opacity: kind === 'heart' ? .35 : .94, toneMapped: false }));
-          const size = kind === 'heart' ? 8 + Math.random() * 8 : 13 + Math.random() * 13;
-          sprite.scale.set(size * aspect, size, 1);
-          let glow;
-          if (kind === 'heart') {
-            glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color: 0xff587d, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-            glow.scale.set(size * aspect * 2.2, size * 2.2, 1);
-            scene.add(glow);
-          }
-          sprite.userData = { angle: Math.random() * Math.PI * 2, radius: 80 + Math.random() * 160, height: (Math.random() - .5) * 165, phase: Math.random() * 6, speed: .013 + imageIndex * .005, kind, size, aspect, glow, sequence: kind === 'heart' ? (imageIndex - flowerUrls.length) * (mobile ? 6 : 9) + i : 0 };
+        for (let i = 0; i < (mobile ? 7 : 12); i++) {
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: loaded, transparent: true, depthWrite: false, opacity: .94, toneMapped: false }));
+
+          sprite.userData = {
+            kind, angle: Math.random() * Math.PI * 2, radius: 80 + Math.random() * 160,
+            height: (Math.random() - .5) * 165, phase: Math.random() * 6,
+            speed: .013, size: 15 + Math.random() * 16, aspect,
+          };
           scene.add(sprite); floating.push(sprite);
         }
         resolve();
@@ -211,33 +214,33 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
     }));
     const addWords = async () => {
       if (disposed) return;
-      const wordMaps = [];
+
       for (let i = 0; i < phrases.length; i++) {
-        // Upload a few labels at a time so the sunflower stays responsive.
+        // Upload the labels in batches while the opening scene is visible.
         if (i % 4 === 0) await new Promise((resolve) => requestAnimationFrame(resolve));
         if (disposed) return;
         const phrase = phrases[i];
         const map = canvasTexture((ctx, width, height) => {
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.font = "500 44px 'DM Sans', sans-serif";
+          ctx.font = "italic 48px Georgia, serif";
           ctx.fillStyle = '#ffe4e9'; ctx.shadowColor = '#e84b72'; ctx.shadowBlur = 12;
           ctx.fillText(phrase, width / 2, height / 2, width - 40);
         }, 1024, 128);
         textures.add(map); renderer.initTexture(map); wordMaps.push(map);
       }
-      for (let i = 0; i < (mobile ? 64 : 96); i++) {
+      for (let i = 0; i < wordCount; i++) {
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: wordMaps[i % wordMaps.length], transparent: true, depthWrite: false, opacity: .85, toneMapped: false }));
-        const width = 57 + Math.random() * 15;
+
+        const width = 64 + Math.random() * 14;
         sprite.scale.set(width, width / 8, 1);
-        sprite.userData = { angle: i * 2.39996, radius: 92 + (i % 6) * 26, height: ((i * 47) % 190) - 95, phase: i, speed: .01, kind: 'word' };
+        sprite.userData = {
+          kind: 'word', angle: i * 2.39996, radius: 92 + (i % 6) * 26,
+          height: ((i * 47) % 190) - 95, phase: i, speed: .01, slot: i,
+        };
         scene.add(sprite); floating.push(sprite);
       }
     };
-    let fontTimeout;
-    const wordsLoaded = Promise.race([
-      document.fonts.load("500 44px 'DM Sans'").catch(() => {}),
-      new Promise((resolve) => { fontTimeout = setTimeout(resolve, 2500); }),
-    ]).then(() => { clearTimeout(fontTimeout); return addWords(); });
+    const wordsLoaded = addWords();
     let shadersReady = false, warmedFrames = 0, readySignaled = false;
     Promise.all([...imageLoads, wordsLoaded]).then(async () => {
       if (disposed) return;
@@ -269,8 +272,9 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
       controls.autoRotate = !paused; controls.update(delta);
       starsMaterial.uniforms.uTime.value = time;
       spiralTime.value = time;
+      galaxy.scale.setScalar(Math.min(1, .5 + camera.aspect*.48));
       galaxy.rotation.y = time * .018;
-      galaxy.rotation.z = -.18 + Math.sin(time * .09) * .025;
+      galaxy.rotation.z = .225 + Math.sin(time * .09) * .025;
       centralGlow.material.opacity = .7 + Math.sin(time * .45) * .035;
       dust.rotation.y = -time * .022;
       dust.position.y = Math.sin(time * .28) * 2;
@@ -285,24 +289,31 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
         cloud.material.opacity = .26 + Math.sin(time * .12 + d.phase) * .035;
       });
       floating.forEach((sprite) => {
-        const d = sprite.userData, angle = d.angle + time * d.speed;
+        const d = sprite.userData;
+        const angle = d.angle + time * d.speed;
         sprite.position.set(Math.cos(angle) * d.radius, d.height + Math.sin(time * .35 + d.phase) * 4, Math.sin(angle) * d.radius);
-        if (d.kind === 'flower' || d.kind === 'heart') {
-          sprite.material.rotation = Math.sin(time * .25 + d.phase) * .16;
-          const pulse = d.kind === 'heart' ? Math.pow(Math.max(0, Math.sin(time * 1.8 - d.sequence * .72)), 3) : 0;
-          const breath = d.kind === 'heart' ? 1 + pulse * .13 : 1 + Math.sin(time * .55 + d.phase) * .035;
-          sprite.scale.set(d.size * d.aspect * breath, d.size * breath, 1);
-          if (d.glow) {
-            d.glow.position.copy(sprite.position);
-            d.glow.scale.set(d.size * d.aspect * (2 + pulse * .55), d.size * (2 + pulse * .55), 1);
-            d.glow.material.opacity = .04 + pulse * .66;
-            sprite.material.opacity = .35 + pulse * .63;
-          }
-        }
         const distance = camera.position.distanceTo(sprite.position);
         const visibility = THREE.MathUtils.clamp((distance - 28) / 80, 0, 1);
-        sprite.material.opacity = visibility * (d.kind === 'word' ? .85 : d.kind === 'heart' ? sprite.material.opacity : .94);
-        if (d.glow) d.glow.material.opacity *= visibility;
+        if (d.kind === 'heart') {
+          sprite.rotation.set(-.15 + Math.sin(time * .3 + d.phase) * .12, time * .18 + d.phase, Math.sin(time * .25 + d.phase) * .12);
+          const pulse = Math.pow(Math.max(0, Math.sin(time * 1.8 - d.sequence * .72)), 3);
+          sprite.scale.setScalar(d.size * (1 + pulse * .13));
+          sprite.material.emissiveIntensity = .15 + pulse * .9;
+          sprite.material.opacity = visibility * (.35 + pulse * .63);
+          d.glow.position.copy(sprite.position);
+          d.glow.scale.setScalar(d.size * (2 + pulse * .55));
+          d.glow.material.opacity = visibility * (.04 + pulse * .66);
+        } else if (d.kind === 'flower') {
+          sprite.material.rotation = Math.sin(time * .25 + d.phase) * .16;
+          const size = d.size * (1 + Math.sin(time * .55 + d.phase) * .035);
+          sprite.scale.set(size * d.aspect, size, 1);
+          sprite.material.opacity = visibility * .94;
+        } else {
+          const cycle = (time + d.slot * .67) / 14;
+          const fraction = cycle % 1;
+          sprite.material.map = wordMaps[(d.slot + Math.floor(cycle) * wordCount) % wordMaps.length];
+          sprite.material.opacity = visibility * .85 * THREE.MathUtils.smoothstep(Math.min(fraction, 1 - fraction), 0, .07);
+        }
       });
       meteors.forEach((meteor) => {
         const d = meteor.userData;
@@ -322,9 +333,10 @@ export default function Galaxy({ active, paused, resetKey, onError, onReady }) {
     const contextLost = (event) => { event.preventDefault(); onError('La vista 3D se interrumpió. Recarga la página para volver a entrar.'); };
     renderer.domElement.addEventListener('webglcontextlost', contextLost);
     return () => {
-      disposed = true; clearTimeout(fontTimeout); cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); controlsRef.current = null;
+      disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); controlsRef.current = null;
       scene.traverse((object) => { object.geometry?.dispose(); object.material?.dispose(); });
       textures.forEach((map) => map.dispose()); composer.passes.forEach((pass) => pass.dispose?.()); composer.dispose();
+      heartGeometry.dispose(); heartMaterial.dispose();
       renderer.domElement.removeEventListener('webglcontextlost', contextLost); renderer.dispose(); renderer.domElement.remove();
     };
   }, [onError, onReady]);
