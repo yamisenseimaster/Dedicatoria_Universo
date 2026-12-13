@@ -124,31 +124,20 @@ h1 em { display: inline-block; color: #f9c767; font-family: 'Great Vibes', cursi
   .message { font-size: 15px; }.interaction-hint { display: none; }
 }
 
-.journey, .ocean-view { position:absolute; inset:0; }
-.journey { z-index:10; background:#040315; }
-.ocean-view { background: center / 100% 100% url('/imagenes/luna-mar.jpg'); }
-@media (orientation:portrait) {
-  .ocean-view { background-image:url('/imagenes/luna-mar-vertical.jpg'); }
-}
-.flying .ocean-view { background-image:none; }
-.moon-start {
-  position:absolute; top:40%; left:50%; transform:translate(-50%,-50%);
-  width:min(35dvh,46vw); height:min(35dvh,46vw); border:0; border-radius:50%;
-  background:transparent; color:white; padding:0;
-}
- .invitation {
-  position:absolute; top:88%; color:white; border:0; left:50%; transform:translate(-50%,-50%);
-  white-space:nowrap; font-size:clamp(13px,1.1vw,18px); letter-spacing:.08em;
-  text-shadow:0 1px 5px black,0 0 14px black; font-weight:600;
-  padding:14px 22px; letter-spacing:.14em;
-  background:radial-gradient(ellipse,#09071d99,transparent 72%); transition:text-shadow .3s;
-}
-.invitation:hover { text-shadow:0 0 12px #ff9fd3,0 1px 5px black; }
-.flying .moon-start { visibility:hidden; }
-
-@media(max-height:480px) { .is-welcome { min-height:0; } }
-.look-around { position:absolute; inset:0; cursor:grab; touch-action:none; user-select:none; }
-.look-around:active { cursor:grabbing; }
-.look-around:focus-visible { outline:2px solid #ffdcbb; outline-offset:-4px; }
-.ocean-view { pointer-events:none; }
-.invitation small { display:block; margin-top:6px; font-size:11px; font-weight:400; letter-spacing:.05em; }
+.welcome-screen { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse 40% 43% at 50% 50%, #3a1825 0%, #20111a 37%, #0b0811 100%); }
+.welcome-screen::before { content: ''; position: absolute; inset: -25%; background: radial-gradient(ellipse at 50% 50%, rgba(244, 69, 96, .18), transparent 33%), radial-gradient(ellipse at 46% 56%, rgba(99, 45, 90, .15), transparent 45%); filter: blur(30px); animation: welcome-aurora 10s ease-in-out infinite alternate; }
+.welcome-stars { position: absolute; inset: 0; opacity: .55; background-image: radial-gradient(circle, #fce6bc 1px, transparent 1.5px), radial-gradient(circle, #dcae77 .8px, transparent 1.3px); background-size: 143px 163px, 197px 211px; background-position: 23px 47px, 83px 110px; animation: welcome-stars 9s ease-in-out infinite alternate; }
+.welcome-center { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; transform: translateY(-2vh); }
+.heart-start { position: relative; display: grid; place-items: center; width: clamp(140px, 20vmin, 196px); height: clamp(140px, 20vmin, 196px); padding: 16px; border: 0; border-radius: 50%; background: transparent; isolation: isolate; }
+.heart-start::after { content: ''; position: absolute; inset: 19%; z-index: -1; border-radius: 50%; background: #ff4d6a; filter: blur(38px); opacity: .32; animation: welcome-glow 1.35s ease-in-out infinite; }
+.heart-halo { position: absolute; inset: 3%; z-index: -1; border: 1px solid rgba(255, 125, 145, .2); border-radius: 50%; box-shadow: 0 0 44px rgba(255, 80, 110, .12), inset 0 0 38px rgba(255, 110, 130, .08); animation: welcome-ring 1.35s ease-in-out infinite; }
+.heart-start img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 12px rgba(255, 77, 106, .38)); animation: heart-beat 1.35s ease-in-out infinite; }
+.heart-start:hover img { filter: drop-shadow(0 0 22px rgba(255, 98, 125, .78)); }
+.welcome-invitation { margin: 12px 0 0; color: #ffd1d9; font-size: clamp(12px, 1.1vw, 14px); font-weight: 600; letter-spacing: .12em; text-shadow: 0 0 17px rgba(255, 90, 115, .65); }
+.welcome-sparkle { margin-top: 18px; color: #d9ac65; font-size: 10px; letter-spacing: .55em; opacity: .7; }
+@keyframes welcome-aurora { to { transform: rotate(14deg) scale(1.12); } }
+@keyframes welcome-stars { to { opacity: .9; transform: translateY(-11px); } }
+@keyframes welcome-glow { 30%, 60% { transform: scale(1.32); opacity: .48; } }
+@keyframes welcome-ring { 30%, 60% { transform: scale(1.08); border-color: rgba(255, 125, 145, .4); } }
+@keyframes heart-beat { 0%, 18%, 40%, 65%, 100% { transform: scale(1); } 30%, 52% { transform: scale(1.13); } }
+@media (max-width: 700px) { .welcome-center { transform: translateY(-1vh); } .welcome-invitation { font-size: 12px; letter-spacing: .06em; } }
